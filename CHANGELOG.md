@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.1a1](https://github.com/LeMetadatarr/pydeezer/tree/0.1.1a1) (2026-12-20)
+
+[Full Changelog](https://github.com/LeMetadatarr/pydeezer/compare/0.1.0a2...0.1.1a1)
+
+**Merged pull requests:**
+
+- fix\(deps\): floor datasets at 4 in the hf extra [\#2](https://github.com/LeMetadatarr/pydeezer/pull/2) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.1.0a2](https://github.com/LeMetadatarr/pydeezer/tree/0.1.0a2) (2026-08-14)
 
 [Full Changelog](https://github.com/LeMetadatarr/pydeezer/compare/fcc4d8801ab2843fb9b4d2592be68c383a73fbcd...0.1.0a2)
