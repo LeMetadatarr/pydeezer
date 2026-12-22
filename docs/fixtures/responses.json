@@ -1,12 +1,12 @@
 [
  {
-  "url": "https://api.deezer.com/artist/1001",
+  "url": "https://api.deezer.com/artist/999999999999",
   "query": null,
   "status": 200,
   "body": {
-   "id": 1001,
+   "id": 999999999999,
    "name": "Example Artist",
-   "link": "https://www.deezer.com/artist/1001",
+   "link": "https://www.deezer.com/artist/999999999999",
    "picture": "https://example.invalid/artist.jpg",
    "picture_big": "https://example.invalid/artist-big.jpg",
    "nb_album": 3,

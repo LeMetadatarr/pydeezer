@@ -24,14 +24,14 @@ A harvest makes a local copy and a database. Read the terms before you run one.
 
 ## Example
 
-This run asks for one ID. The example outputs come from a made-up response, for an artist that does not exist.
+This run asks for one ID. The artist ID `999999999999` and the response for it are made up.
 
 ```python
 from pathlib import Path
 from pydeezer.harvest.deezer_artists import DeezerArtistsSource
 
 source = DeezerArtistsSource()
-source.start = source.end = 1001
+source.start = source.end = 999999999999
 total = source.run(Path("out"))
 print(total)
 print(Path("out/deezer_artists_checkpoint.json").read_text())
@@ -118,18 +118,12 @@ To ask again for skipped IDs, delete the checkpoint and run the same range. Deez
 
 An unknown harvester name gives exit code 2.
 
-## Publish to Hugging Face
+## Publication
 
-The `hf` extra installs the publisher of harvestkit. `--dry-run` builds the dataset and uploads nothing.
+Do not publish the harvested data. The [Deezer developer terms](https://developers.deezer.com/termsofuse) do not allow a published dataset (III.4):
 
-```bash
-uv pip install --prerelease=allow ".[hf]"
-python -m harvestkit.publish --name deezer_artists --output data --dry-run
-```
-
-Without `--dry-run`, it uploads a private dataset to `LeData/media-metadata-deezer-artists`. `--repo` sets another repository, and `--public` makes it public. An upload is a database of Deezer content, which the [terms](#terms) bar.
-
-The dataset card that the command uploads states `license: cc0-1.0`. harvestkit writes this value for each source. Deezer grants no such licence. Correct the `license` field on the card after the upload, and do not use `--public` before you do.
+- "The Developer is not authorised to extract Content in order to make a separate database or to enable its users to do so."
+- "The Developer is not authorised either to make any local copy of any Content available through the Services or to enable users of the Webpage or Application to make local copies of Content."
 
 ---
 [Home](index.md) · [Next →](dataset.md)

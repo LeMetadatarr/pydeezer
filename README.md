@@ -42,18 +42,18 @@ uv pip install --prerelease=allow .
 from pydeezer.harvest.deezer_artists import DeezerArtistsSource
 
 source = DeezerArtistsSource()
-source.end = 1001
-rows, cursor = source.fetch(1001)
+source.end = 999999999999
+rows, cursor = source.fetch(999999999999)
 print(rows[0]["name"], rows[0]["url"])
 print(cursor)
 ```
 
 ```text
-Example Artist https://www.deezer.com/artist/1001
+Example Artist https://www.deezer.com/artist/999999999999
 None
 ```
 
-The example outputs come from a made-up response, for an artist that does not exist.
+The artist ID `999999999999` and the response for it are made up.
 
 ## Documentation
 

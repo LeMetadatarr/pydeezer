@@ -11,19 +11,19 @@ The harvester writes one flat JSON object for each artist to `<output>/deezer_ar
 
 ## Example
 
-The example outputs come from a made-up response, for an artist that does not exist.
+The artist ID `999999999999` and the response for it are made up.
 
 ```python
 from pydeezer.harvest.deezer_artists import DeezerArtistsSource
 
 source = DeezerArtistsSource()
-source.end = 1001
-rows, _ = source.fetch(1001)
+source.end = 999999999999
+rows, _ = source.fetch(999999999999)
 print(rows[0]["deezer_id"], rows[0]["picture_url"])
 ```
 
 ```text
-1001 https://example.invalid/artist-big.jpg
+999999999999 https://example.invalid/artist-big.jpg
 ```
 
 ## Fields
@@ -36,8 +36,6 @@ print(rows[0]["deezer_id"], rows[0]["picture_url"])
 | `nb_album` | integer or `null` | Number of albums |
 | `nb_fan` | integer or `null` | Number of fans |
 | `url` | string or `null` | Deezer page of the artist |
-
-The [publisher](harvest.md#publish-to-hugging-face) changes `deezer_id` to a string.
 
 ---
 [← Run a harvest](harvest.md) · [Home](index.md)
