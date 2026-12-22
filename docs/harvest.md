@@ -3,22 +3,35 @@
 covers: how to harvest Deezer artists, resume a run, set HTTP options and read errors
 source: pydeezer/harvest/__init__.py:main, pydeezer/harvest/deezer_artists.py
 generated: no
-verify: python docs/check_examples.py docs/harvest.md
+verify: python ../.github/scripts/check_examples.py
 see: dataset.md
 -->
 
-This page gets Deezer artists into a JSONL file, from the command line or from Python. No API key is necessary.
+This page gets Deezer artists into a JSONL file, from the command line or from Python. The request carries no key.
+
+## Terms
+
+The [Deezer developer terms](https://developers.deezer.com/termsofuse) say:
+
+- Access to the API "is reserved to Developers who have been expressly selected and approved by DEEZER".
+- Use "is limited to the private, personal and non-commercial purpose(s) described and approved in its application to the Services" (III.1).
+- "The Developer is not authorised to extract Content in order to make a separate database or to enable its users to do so." (III.4)
+- "The Developer is not authorised either to make any local copy of any Content available through the Services or to enable users of the Webpage or Application to make local copies of Content." (III.4)
+- "The Developer is not authorised to use any Content in connection with any artificial intelligence systems or large language models (including, without limitation, using Content as input or as AI training material)." (III.8)
+- "The Developer is also not authorised to use the Service or enable users of the Webpage or Application to carry out text or data mining on any Content" (III.8)
+
+A harvest makes a local copy and a database. Read the terms before you run one.
 
 ## Example
 
-This run asks for one ID.
+This run asks for one ID. The example outputs come from a made-up response, for an artist that does not exist.
 
 ```python
 from pathlib import Path
 from pydeezer.harvest.deezer_artists import DeezerArtistsSource
 
 source = DeezerArtistsSource()
-source.start = source.end = 27
+source.start = source.end = 1001
 total = source.run(Path("out"))
 print(total)
 print(Path("out/deezer_artists_checkpoint.json").read_text())
@@ -66,7 +79,7 @@ One batch is 1000 IDs, so it takes at least 1000 times the delay. `--limit` does
 
 | Call | Returns |
 | :--- | :--- |
-| `source.run(output_dir, limit=0)` | The number of rows in the data file |
+| `source.run(output_dir, limit=0)` | The number of rows in the data file. `output_dir` is a `pathlib.Path`, and `limit` is keyword-only |
 | `source.fetch(cursor)` | `(rows, next_cursor)` for the batch that starts at ID `cursor`. `next_cursor` is `None` at the end |
 | `source.initial_cursor()` | The value of `source.start` |
 
@@ -114,7 +127,9 @@ uv pip install --prerelease=allow ".[hf]"
 python -m harvestkit.publish --name deezer_artists --output data --dry-run
 ```
 
-Without `--dry-run`, it uploads a private dataset to `LeData/media-metadata-deezer-artists`. `--repo` sets another repository, and `--public` makes it public. The [Deezer developer terms](https://developers.deezer.com/termsofuse) prohibit a separate database of Deezer content, and prohibit revenue from the use of the API.
+Without `--dry-run`, it uploads a private dataset to `LeData/media-metadata-deezer-artists`. `--repo` sets another repository, and `--public` makes it public. An upload is a database of Deezer content, which the [terms](#terms) bar.
+
+The dataset card that the command uploads states `license: cc0-1.0`. harvestkit writes this value for each source. Deezer grants no such licence. Correct the `license` field on the card after the upload, and do not use `--public` before you do.
 
 ---
 [Home](index.md) · [Next →](dataset.md)

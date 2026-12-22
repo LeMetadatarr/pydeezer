@@ -3,7 +3,7 @@
 covers: the fields of one row of deezer_artists.jsonl
 source: pydeezer/harvest/deezer_artists.py:map_row
 generated: no
-verify: python docs/check_examples.py docs/dataset.md
+verify: python ../.github/scripts/check_examples.py
 see: harvest.md
 -->
 
@@ -11,25 +11,19 @@ The harvester writes one flat JSON object for each artist to `<output>/deezer_ar
 
 ## Example
 
+The example outputs come from a made-up response, for an artist that does not exist.
+
 ```python
-import json
-from pathlib import Path
 from pydeezer.harvest.deezer_artists import DeezerArtistsSource
 
 source = DeezerArtistsSource()
-source.start = source.end = 27
-source.run(Path("out"))
-row = json.loads(Path("out/deezer_artists.jsonl").read_text("utf-8"))
-print(*row, sep="\n")
+source.end = 1001
+rows, _ = source.fetch(1001)
+print(rows[0]["deezer_id"], rows[0]["picture_url"])
 ```
 
 ```text
-deezer_id
-name
-picture_url
-nb_album
-nb_fan
-url
+1001 https://example.invalid/artist-big.jpg
 ```
 
 ## Fields
