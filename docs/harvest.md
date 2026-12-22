@@ -78,7 +78,8 @@ The harvester writes the rows and the checkpoint, `deezer_artists_checkpoint.jso
 
 - An interrupted batch leaves no rows, and the next run asks for all its IDs again.
 - A checkpoint replaces `--start`. Use another `--output` directory for another range.
-- After a complete run, the next run stops with `TypeError` ([harvestkit issue 4](https://github.com/LeMetadatarr/harvestkit/issues/4)). Delete the checkpoint file to start again. The harvester adds no `deezer_id` a second time.
+- A run after a complete harvest fetches nothing until you delete the checkpoint file, also with another `--start` or `--end`. The harvester adds no `deezer_id` a second time.
+- With harvestkit older than 0.1.3a1, a run after a complete run stops with `TypeError` ([harvestkit issue 4](https://github.com/LeMetadatarr/harvestkit/issues/4)). To start again, delete the checkpoint file.
 
 ## Proxy and user agent
 
