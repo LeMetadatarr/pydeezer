@@ -9,18 +9,7 @@ see: dataset.md
 
 This page gets Deezer artists into a JSONL file, from the command line or from Python. The request carries no key.
 
-## Terms
-
-The [Deezer developer terms](https://developers.deezer.com/termsofuse) say:
-
-- Access to the API "is reserved to Developers who have been expressly selected and approved by DEEZER".
-- Use "is limited to the private, personal and non-commercial purpose(s) described and approved in its application to the Services" (III.1).
-- "The Developer is not authorised to extract Content in order to make a separate database or to enable its users to do so." (III.4)
-- "The Developer is not authorised either to make any local copy of any Content available through the Services or to enable users of the Webpage or Application to make local copies of Content." (III.4)
-- "The Developer is not authorised to use any Content in connection with any artificial intelligence systems or large language models (including, without limitation, using Content as input or as AI training material)." (III.8)
-- "The Developer is also not authorised to use the Service or enable users of the Webpage or Application to carry out text or data mining on any Content" (III.8)
-
-A harvest makes a local copy and a database. Read the terms before you run one.
+The `robots.txt` file of the API host refuses crawlers.
 
 ## Example
 
@@ -118,12 +107,22 @@ To ask again for skipped IDs, delete the checkpoint and run the same range. Deez
 
 An unknown harvester name gives exit code 2.
 
-## Publication
+## Publish to Hugging Face
 
-Do not publish the harvested data. The [Deezer developer terms](https://developers.deezer.com/termsofuse) do not allow a published dataset (III.4):
+The `hf` extra installs the publisher of harvestkit. `--dry-run` builds the dataset and uploads nothing.
 
-- "The Developer is not authorised to extract Content in order to make a separate database or to enable its users to do so."
-- "The Developer is not authorised either to make any local copy of any Content available through the Services or to enable users of the Webpage or Application to make local copies of Content."
+```bash
+uv pip install --prerelease=allow ".[hf]"
+python -m harvestkit.publish --name deezer_artists --output data --dry-run
+```
+
+An upload needs `--license`. For a licence that has no Hugging Face ID, give its name and a link:
+
+```bash
+python -m harvestkit.publish --name deezer_artists --output data --license other --license-name "Deezer developer terms" --license-link https://developers.deezer.com/termsofuse --source-name Deezer --source-url https://www.deezer.com
+```
+
+The command uploads a private dataset to `LeData/media-metadata-deezer-artists`.
 
 ---
 [Home](index.md) · [Next →](dataset.md)
