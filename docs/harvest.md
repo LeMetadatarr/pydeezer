@@ -9,8 +9,6 @@ see: dataset.md
 
 This page gets Deezer artists into a JSONL file, from the command line or from Python. The request carries no key.
 
-The `robots.txt` file of the API host refuses crawlers.
-
 ## Example
 
 This run asks for one ID. The artist ID `999999999999` and the response for it are made up.
