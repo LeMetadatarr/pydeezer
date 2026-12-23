@@ -41,24 +41,62 @@ def down(deezer_id):
     raise requests.ConnectionError("no network")
 
 
-@pytest.mark.parametrize("answer, error", [
-    (down, requests.ConnectionError),
-    (lambda i: reply({}, 500), requests.HTTPError),
-    (lambda i: reply(QUOTA), RuntimeError),
-    (lambda i: reply({}), KeyError),
+def saved(path):
+    return json.loads((path / "deezer_artists_checkpoint.json").read_text())["cursor"]
+
+
+@pytest.mark.parametrize("answer", [
+    down,
+    lambda i: reply({}, 500),
+    lambda i: reply(QUOTA),
+    lambda i: reply({}),
 ])
-def test_lasting_failure_stops_the_run_on_the_batch(answer, error, tmp_path, caplog):
+def test_a_failed_id_is_named_and_fetched_again(answer, tmp_path, caplog):
     broken = [True]
     src = source(lambda i: answer(i) if i == 3 and broken else reply(ARTIST))
-    src.chunk = 2
-    with pytest.raises(error):
-        src.run(tmp_path)
-    assert [i for i, _ in src._session.sent] == [1, 2, 3, 3, 3, 3]
-    saved = json.loads((tmp_path / "deezer_artists_checkpoint.json").read_text())
-    assert saved["cursor"] == 3
-    assert "attempt 3/4" in caplog.text
+    src.end, src.chunk = 5, 2
+    assert src.run(tmp_path) == 4
+    assert saved(tmp_path) == {"next": None, "failed": [3]}
+    assert "attempt 3/4" in caplog.text and "failed ids: 3" in caplog.text
     broken.clear()
-    assert src.run(tmp_path) == 3
+    src._session.sent.clear()
+    assert src.run(tmp_path) == 5
+    assert [i for i, _ in src._session.sent] == [3]
+    assert saved(tmp_path) is None
+
+
+def test_five_failed_ids_in_a_row_stop_the_run_after_its_rows_are_written(tmp_path):
+    broken = [True]
+    src = source(lambda i: reply({}, 500) if i >= 3 and broken else reply(ARTIST))
+    src.end = 20
+    with pytest.raises(requests.HTTPError):
+        src.run(tmp_path)
+    assert len((tmp_path / "deezer_artists.jsonl").read_text().splitlines()) == 2
+    assert saved(tmp_path) == {"next": 8, "failed": [3, 4, 5, 6, 7]}
+    broken.clear()
+    assert src.run(tmp_path) == 20
+
+
+def test_old_failures_do_not_stop_the_next_run(tmp_path):
+    src = source(lambda i: reply({}, 500) if i <= 5 else reply(ARTIST))
+    src.end = 7
+    with pytest.raises(requests.HTTPError):
+        src.run(tmp_path)
+    assert src.run(tmp_path) == 2
+    assert src.run(tmp_path) == 2
+
+
+def test_a_good_id_ends_the_row_of_failures(tmp_path):
+    src = source(lambda i: reply({}, 500) if i % 5 else reply(ARTIST))
+    src.end = 20
+    assert src.run(tmp_path) == 4
+
+
+def test_no_retries_still_means_one_attempt(tmp_path):
+    src = source(down)
+    src.end, src.max_retries = 1, 0
+    assert src.run(tmp_path) == 0
+    assert len(src._session.sent) == 1
 
 
 def test_unknown_id_is_skipped_without_a_retry(tmp_path):
