@@ -26,7 +26,7 @@ print(Path("out/deezer_artists_checkpoint.json").read_text())
 
 ```text
 1
-{"cursor": null, "total": 1, "size": 194}
+{"cursor": null, "total": 1, "size": 194, "dataset": "deezer_artists", "added": 1, "options": {"start": "999999999999", "end": "999999999999"}}
 ```
 
 ## Steps
