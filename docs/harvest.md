@@ -26,7 +26,7 @@ print(Path("out/deezer_artists_checkpoint.json").read_text())
 
 ```text
 1
-{"cursor": null, "total": 1}
+{"cursor": null, "total": 1, "size": 194}
 ```
 
 ## Steps
@@ -115,10 +115,10 @@ uv pip install --prerelease=allow ".[hf]"
 python -m harvestkit.publish --name deezer_artists --output data --dry-run
 ```
 
-An upload needs `--license`. For a licence that has no Hugging Face ID, give its name and a link:
+An upload needs `--license`. The data label is CC BY-NC-SA 4.0. It is a label for the data, not for the code:
 
 ```bash
-python -m harvestkit.publish --name deezer_artists --output data --license other --license-name "Deezer developer terms" --license-link https://developers.deezer.com/termsofuse --source-name Deezer --source-url https://www.deezer.com
+python -m harvestkit.publish --name deezer_artists --output data --license cc-by-nc-sa-4.0 --source-name Deezer --source-url https://www.deezer.com
 ```
 
 The command uploads a private dataset to `LeData/media-metadata-deezer-artists`.
