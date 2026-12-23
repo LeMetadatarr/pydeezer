@@ -47,7 +47,7 @@ deezer_artists
 pydeezer-harvest deezer_artists --start 1 --end 5000 --output data
 ```
 
-The rows go to `data/deezer_artists.jsonl`. An ID without an artist gives no row.
+The rows go to `data/deezer_artists.jsonl`. An ID without an artist gives no row. A request that fails stops the run (see [Errors](#errors)).
 
 ## Options
 
@@ -91,18 +91,20 @@ source.user_agent = "my-app/1.0"  # set it before the first session() call
 source.session().proxies.update({"https": "http://127.0.0.1:3128"})
 ```
 
-`source.session()` returns the `requests.Session` that sends each request. The timeout of a request is 20 seconds, and `source.timeout` does not change it.
+`source.session()` returns the `requests.Session` that sends each request. The timeout of a request is `source.timeout`, 20 seconds by default.
 
 ## Errors
 
-The harvester raises no exception for a failed request. It skips the ID, without a retry or a log line, and the checkpoint moves past it ([issue 3](https://github.com/LeMetadatarr/pydeezer/issues/3)). This applies to each of these:
+The harvester skips an ID only when Deezer answers `error.code` 800 (no data) or gives an artist without a name. All other failures get 4 attempts (`source.max_retries`), with waits of 10, 20 and 30 seconds:
 
-- a network error or a timeout;
-- an HTTP status other than 200;
-- a response with an `error` object, which Deezer sends for an unknown ID and also for a refused request;
-- an artist without a name.
+| Failure | Error after the last attempt |
+| :--- | :--- |
+| Network error or timeout | An exception of `requests` |
+| HTTP error status | `requests.HTTPError` |
+| Another `error` object, for example a quota limit | `RuntimeError` |
+| A reply that is not an artist | An exception of the parser or `KeyError` |
 
-To ask again for skipped IDs, delete the checkpoint and run the same range. Deezer sets [rate limits](https://developers.deezer.com/termsofuse), so keep the default delay.
+Each failure goes to the log. The error stops the run. The checkpoint stays at the failed batch, so the next run asks for all its IDs again. Deezer sets [rate limits](https://developers.deezer.com/termsofuse), so keep the default delay.
 
 An unknown harvester name gives exit code 2.
 

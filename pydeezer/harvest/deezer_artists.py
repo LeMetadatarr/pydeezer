@@ -7,10 +7,10 @@ a single ``GET /artist/{id}`` call rather than an offset-paginated listing, so
 each call walks a 1000-id chunk (matching the original's checkpoint interval)
 and returns whatever artists resolved in that range.
 
-A 404/non-200 response or a body with an ``"error"`` key means "no artist at
-this id" (very common — ids are sparse in practice despite being dense in
-principle) and is silently skipped, exactly as the original did: no retry,
-just move to the next id.
+A body with ``error.code`` 800 means "no artist at this id" (very common: ids
+are sparse in practice despite being dense in principle) and the id is skipped.
+Every other failure is retried, and a lasting one stops the run with the cursor
+on the batch.
 
 Schema per row:
   deezer_id, name, picture_url, nb_album, nb_fan, url
@@ -21,6 +21,8 @@ Run it::
 """
 from __future__ import annotations
 
+import logging
+import time
 from typing import Any, Dict, Optional
 
 from harvestkit.engine import Source, _HttpMixin, register, run_cli
@@ -29,6 +31,9 @@ BASE = "https://api.deezer.com/artist/{}"
 ID_CHUNK = 1000
 DEFAULT_START = 1
 DEFAULT_END = 2_000_000
+NO_DATA = 800  # Deezer error code for an unknown id
+
+LOG = logging.getLogger("metadatarr.scrapers")
 
 
 @register
@@ -36,6 +41,7 @@ class DeezerArtistsSource(_HttpMixin, Source):
     name = "deezer_artists"
     id_field = "deezer_id"
     default_delay = 1.0
+    timeout = 20
 
     base = BASE
     chunk = ID_CHUNK
@@ -70,20 +76,30 @@ class DeezerArtistsSource(_HttpMixin, Source):
         }
 
     def _fetch_artist(self, deezer_id: int) -> Optional[Dict[str, Any]]:
-        self.throttle.wait()
-        try:
-            r = self.session().get(self.base.format(deezer_id), timeout=20)
-            if r.status_code != 200:
-                return None
-            data = r.json()
-        except Exception:
-            return None
-        if "error" in data:
-            return None
-        name = data.get("name")
-        if not name:
-            return None
-        return self.map_row(deezer_id, data)
+        """The row of one artist, or ``None`` when Deezer has no such artist."""
+        for attempt in range(1, self.max_retries + 1):
+            self.throttle.wait()
+            try:
+                r = self.session().get(self.base.format(deezer_id), timeout=self.timeout)
+                r.raise_for_status()
+                data = r.json()
+                error = data.get("error")
+                if error:
+                    if error.get("code") == NO_DATA:
+                        return None
+                    raise RuntimeError(f"Deezer artist {deezer_id}: {error}")
+                if not data.get("name"):
+                    data["id"]  # a reply that is not an artist fails
+            except Exception as exc:
+                if attempt == self.max_retries:
+                    LOG.error("[%s] artist %d failed: %s", self.name, deezer_id, exc)
+                    raise
+                wait = self.backoff_base * attempt
+                LOG.warning("[%s] artist %d: %s (attempt %d/%d), retrying in %.0fs",
+                            self.name, deezer_id, exc, attempt, self.max_retries, wait)
+                time.sleep(wait)
+            else:
+                return self.map_row(deezer_id, data) if data.get("name") else None
 
     def fetch(self, cursor: int):
         start = int(cursor)
