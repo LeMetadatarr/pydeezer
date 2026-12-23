@@ -155,12 +155,30 @@ class DeezerArtistsSource(_HttpMixin, Source):
         if next_start is not None:
             return rows, {"next": next_start, "failed": failed} if failed else next_start
         self._open = {"next": None, "failed": failed} if failed else None
+        # the engine records them with the end: no stop leaves "complete"
+        for deezer_id in failed:
+            self.item_failed(deezer_id)
         return rows, None
+
+    def _reopen(self, out_dir: Path) -> None:
+        """Make the failed ids of the checkpoint the work of this run."""
+        ckpt = load_checkpoint(self.name, out_dir)
+        lost = ckpt.get("failed")
+        if not lost:
+            return
+        if ckpt.get("cursor") is None:  # a stop before run() wrote the open ids
+            ckpt["cursor"] = {"next": None, "failed": [int(n) for n in lost["ids"]]}
+            if lost["count"] > len(lost["ids"]):  # ids the engine did not keep
+                save_checkpoint(self.name, ckpt, out_dir)
+                return
+        del ckpt["failed"]  # fetch() reports those that fail again
+        save_checkpoint(self.name, ckpt, out_dir)
 
     def run(self, output_dir: Optional[Path] = None, *, limit: int = 0) -> int:
         """As :meth:`Source.run`, with the failed ids kept in the checkpoint."""
         out_dir = output_dir or default_output_dir()
         self._reset()
+        self._reopen(out_dir)
         total = super().run(out_dir, limit=limit)
         if self._stop:
             raise self._stop
