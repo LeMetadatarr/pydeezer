@@ -97,14 +97,16 @@ source.session().proxies.update({"https": "http://127.0.0.1:3128"})
 
 The harvester skips an ID only when Deezer answers `error.code` 800 (no data) or gives an artist without a name. All other failures get 4 attempts (`source.max_retries`), with waits of 10, 20 and 30 seconds:
 
-| Failure | Error after the last attempt |
+| Failure | Error of the attempts |
 | :--- | :--- |
 | Network error or timeout | An exception of `requests` |
 | HTTP error status | `requests.HTTPError` |
 | Another `error` object, for example a quota limit | `RuntimeError` |
 | A reply that is not an artist | An exception of the parser or `KeyError` |
 
-Each failure goes to the log. The error stops the run. The checkpoint stays at the failed batch, so the next run asks for all its IDs again. Deezer sets [rate limits](https://developers.deezer.com/termsofuse), so keep the default delay.
+Each failure goes to the log. An ID that still fails goes into the checkpoint, and the run continues. A warning at the end names the failed IDs, and the next run fetches them again. After 5 failed IDs in a row the run writes its rows and stops with the error of the last one. The number 5 is a choice of this harvester: it takes such a row to mean that the service is down. `source.max_retries = 0` means one attempt.
+
+Deezer sets [rate limits](https://developers.deezer.com/termsofuse), so keep the default delay.
 
 An unknown harvester name gives exit code 2.
 
