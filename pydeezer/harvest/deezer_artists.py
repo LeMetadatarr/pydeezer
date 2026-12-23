@@ -27,7 +27,8 @@ import time
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-from harvestkit.checkpoint import dataset_size, default_output_dir, save_checkpoint
+from harvestkit.checkpoint import (dataset_size, default_output_dir,
+                                   load_checkpoint, save_checkpoint)
 from harvestkit.engine import Source, _HttpMixin, register, run_cli
 
 BASE = "https://api.deezer.com/artist/{}"
@@ -45,6 +46,7 @@ class DeezerArtistsSource(_HttpMixin, Source):
     name = "deezer_artists"
     id_field = "deezer_id"
     default_delay = 1.0
+    row_options = ("start", "end")
     timeout = 20
 
     base = BASE
@@ -164,7 +166,8 @@ class DeezerArtistsSource(_HttpMixin, Source):
             raise self._stop
         if self._open:
             dataset = self.dataset_name or self.name
-            save_checkpoint(self.name, {"cursor": self._open, "total": total,
+            save_checkpoint(self.name, {**load_checkpoint(self.name, out_dir),
+                                        "cursor": self._open, "total": total,
                                         "size": dataset_size(dataset, out_dir)}, out_dir)
             LOG.warning("[%s] not complete, failed ids: %s. The next run fetches "
                         "them again.", self.name,

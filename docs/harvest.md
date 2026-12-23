@@ -79,6 +79,7 @@ The harvester writes the rows and the checkpoint, `deezer_artists_checkpoint.jso
 - An interrupted batch leaves no rows, and the next run asks for all its IDs again.
 - A checkpoint replaces `--start`. Use another `--output` directory for another range.
 - A run after a complete harvest fetches nothing until you delete the checkpoint file, also with another `--start` or `--end`. The harvester adds no `deezer_id` a second time.
+- `--refresh` collects the range again and replaces the dataset. When IDs of the old file are not in the new one and `--start` or `--end` differ, the old file stays as `deezer_artists.jsonl.kept-1`, or the next free number, with a warning. With the same `--start` and `--end`, an artist that Deezer removed is dropped and no old file stays.
 
 ## Proxy and user agent
 
