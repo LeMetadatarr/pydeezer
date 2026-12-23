@@ -47,7 +47,7 @@ deezer_artists
 pydeezer-harvest deezer_artists --start 1 --end 5000 --output data
 ```
 
-The rows go to `data/deezer_artists.jsonl`. An ID without an artist gives no row.
+The rows go to `data/deezer_artists.jsonl`. An ID without an artist gives no row. A request that fails is tried again (see [Errors](#errors)).
 
 ## Options
 
@@ -79,7 +79,6 @@ The harvester writes the rows and the checkpoint, `deezer_artists_checkpoint.jso
 - An interrupted batch leaves no rows, and the next run asks for all its IDs again.
 - A checkpoint replaces `--start`. Use another `--output` directory for another range.
 - A run after a complete harvest fetches nothing until you delete the checkpoint file, also with another `--start` or `--end`. The harvester adds no `deezer_id` a second time.
-- With harvestkit older than 0.1.3a1, a run after a complete run stops with `TypeError` ([harvestkit issue 4](https://github.com/LeMetadatarr/harvestkit/issues/4)). To start again, delete the checkpoint file.
 
 ## Proxy and user agent
 
@@ -91,18 +90,22 @@ source.user_agent = "my-app/1.0"  # set it before the first session() call
 source.session().proxies.update({"https": "http://127.0.0.1:3128"})
 ```
 
-`source.session()` returns the `requests.Session` that sends each request. The timeout of a request is 20 seconds, and `source.timeout` does not change it.
+`source.session()` returns the `requests.Session` that sends each request. The timeout of a request is `source.timeout`, 20 seconds by default.
 
 ## Errors
 
-The harvester raises no exception for a failed request. It skips the ID, without a retry or a log line, and the checkpoint moves past it ([issue 3](https://github.com/LeMetadatarr/pydeezer/issues/3)). This applies to each of these:
+The harvester skips an ID only when Deezer answers `error.code` 800 (no data) or gives an artist without a name. All other failures get 4 attempts (`source.max_retries`), with waits of 10, 20 and 30 seconds:
 
-- a network error or a timeout;
-- an HTTP status other than 200;
-- a response with an `error` object, which Deezer sends for an unknown ID and also for a refused request;
-- an artist without a name.
+| Failure | Error of the attempts |
+| :--- | :--- |
+| Network error or timeout | An exception of `requests` |
+| HTTP error status | `requests.HTTPError` |
+| Another `error` object, for example a quota limit | `RuntimeError` |
+| A reply that is not an artist | An exception of the parser or `KeyError` |
 
-To ask again for skipped IDs, delete the checkpoint and run the same range. Deezer sets [rate limits](https://developers.deezer.com/termsofuse), so keep the default delay.
+Each failure goes to the log. An ID that still fails goes into the checkpoint, and the run continues. A warning at the end names the failed IDs, and the next run fetches them again. After 5 failed IDs in a row the run writes its rows and stops with the error of the last one. The number 5 is a choice of this harvester: it takes such a row to mean that the service is down. `source.max_retries = 0` means one attempt.
+
+Deezer sets [rate limits](https://developers.deezer.com/termsofuse), so keep the default delay.
 
 An unknown harvester name gives exit code 2.
 

@@ -7,10 +7,11 @@ a single ``GET /artist/{id}`` call rather than an offset-paginated listing, so
 each call walks a 1000-id chunk (matching the original's checkpoint interval)
 and returns whatever artists resolved in that range.
 
-A 404/non-200 response or a body with an ``"error"`` key means "no artist at
-this id" (very common — ids are sparse in practice despite being dense in
-principle) and is silently skipped, exactly as the original did: no retry,
-just move to the next id.
+A body with ``error.code`` 800 means "no artist at this id" (very common: ids
+are sparse in practice despite being dense in principle) and the id is skipped.
+Every other failure is retried. An id that still fails goes into the checkpoint
+(``{"next": id, "failed": [...]}``) and the next run fetches it again. Several
+in a row stop the run.
 
 Schema per row:
   deezer_id, name, picture_url, nb_album, nb_fan, url
@@ -21,14 +22,22 @@ Run it::
 """
 from __future__ import annotations
 
+import logging
+import time
+from pathlib import Path
 from typing import Any, Dict, Optional
 
+from harvestkit.checkpoint import dataset_size, default_output_dir, save_checkpoint
 from harvestkit.engine import Source, _HttpMixin, register, run_cli
 
 BASE = "https://api.deezer.com/artist/{}"
 ID_CHUNK = 1000
 DEFAULT_START = 1
 DEFAULT_END = 2_000_000
+NO_DATA = 800  # Deezer error code for an unknown id
+MAX_FAILED_IN_A_ROW = 5  # so many in a row mean that the service is down
+
+LOG = logging.getLogger("metadatarr.scrapers")
 
 
 @register
@@ -36,6 +45,7 @@ class DeezerArtistsSource(_HttpMixin, Source):
     name = "deezer_artists"
     id_field = "deezer_id"
     default_delay = 1.0
+    timeout = 20
 
     base = BASE
     chunk = ID_CHUNK
@@ -44,6 +54,13 @@ class DeezerArtistsSource(_HttpMixin, Source):
         super().__init__(delay=delay)
         self.start = DEFAULT_START
         self.end = DEFAULT_END
+        self._reset()
+
+    def _reset(self) -> None:
+        self._retry = True  # fetch the failed ids of the checkpoint once
+        self._in_a_row = 0
+        self._stop: Optional[Exception] = None
+        self._open: Optional[Dict[str, Any]] = None  # failed ids at the end
 
     @classmethod
     def add_cli_arguments(cls, parser) -> None:
@@ -70,33 +87,89 @@ class DeezerArtistsSource(_HttpMixin, Source):
         }
 
     def _fetch_artist(self, deezer_id: int) -> Optional[Dict[str, Any]]:
-        self.throttle.wait()
-        try:
-            r = self.session().get(self.base.format(deezer_id), timeout=20)
-            if r.status_code != 200:
-                return None
-            data = r.json()
-        except Exception:
-            return None
-        if "error" in data:
-            return None
-        name = data.get("name")
-        if not name:
-            return None
-        return self.map_row(deezer_id, data)
+        """The row of one artist, or ``None`` when Deezer has no such artist."""
+        attempts = max(1, self.max_retries)
+        for attempt in range(1, attempts + 1):
+            self.throttle.wait()
+            try:
+                r = self.session().get(self.base.format(deezer_id), timeout=self.timeout)
+                r.raise_for_status()
+                data = r.json()
+                error = data.get("error")
+                if error:
+                    if error.get("code") == NO_DATA:
+                        return None
+                    raise RuntimeError(f"Deezer artist {deezer_id}: {error}")
+                if not data.get("name"):
+                    data["id"]  # a reply that is not an artist fails
+            except Exception as exc:
+                if attempt == attempts:
+                    LOG.error("[%s] artist %d failed: %s", self.name, deezer_id, exc)
+                    raise
+                wait = self.backoff_base * attempt
+                LOG.warning("[%s] artist %d: %s (attempt %d/%d), retrying in %.0fs",
+                            self.name, deezer_id, exc, attempt, attempts, wait)
+                time.sleep(wait)
+            else:
+                return self.map_row(deezer_id, data) if data.get("name") else None
 
-    def fetch(self, cursor: int):
-        start = int(cursor)
-        if start > self.end:
-            return [], None
-        end = min(start + self.chunk - 1, self.end)
+    def fetch(self, cursor):
+        """One chunk of ids. The cursor is the next id, or
+        ``{"next": ..., "failed": [...]}`` when ids failed."""
+        if self._stop:
+            raise self._stop
+        if isinstance(cursor, dict):
+            start, failed = cursor["next"], list(cursor["failed"])
+        else:
+            start, failed = int(cursor), []
         rows = []
-        for deezer_id in range(start, end + 1):
-            row = self._fetch_artist(deezer_id)
-            if row:
-                rows.append(row)
-        next_cursor = end + 1 if end < self.end else None
-        return rows, next_cursor
+        if self._retry:
+            self._retry = False
+            old, failed = failed, []
+            for deezer_id in old:
+                try:
+                    rows.append(self._fetch_artist(deezer_id))
+                except Exception:  # _fetch_artist logged it
+                    failed.append(deezer_id)
+
+        next_start = None
+        if start is not None and start <= self.end:
+            end = min(start + self.chunk - 1, self.end)
+            for deezer_id in range(start, end + 1):
+                try:
+                    rows.append(self._fetch_artist(deezer_id))
+                    self._in_a_row = 0
+                except Exception as exc:  # _fetch_artist logged it
+                    failed.append(deezer_id)
+                    self._in_a_row += 1
+                    if self._in_a_row >= MAX_FAILED_IN_A_ROW:
+                        self._stop = exc  # raised after the engine wrote the rows
+                        return ([row for row in rows if row],
+                                {"next": deezer_id + 1, "failed": failed})
+            if end < self.end:
+                next_start = end + 1
+
+        rows = [row for row in rows if row]
+        if next_start is not None:
+            return rows, {"next": next_start, "failed": failed} if failed else next_start
+        self._open = {"next": None, "failed": failed} if failed else None
+        return rows, None
+
+    def run(self, output_dir: Optional[Path] = None, *, limit: int = 0) -> int:
+        """As :meth:`Source.run`, with the failed ids kept in the checkpoint."""
+        out_dir = output_dir or default_output_dir()
+        self._reset()
+        total = super().run(out_dir, limit=limit)
+        if self._stop:
+            raise self._stop
+        if self._open:
+            dataset = self.dataset_name or self.name
+            save_checkpoint(self.name, {"cursor": self._open, "total": total,
+                                        "size": dataset_size(dataset, out_dir)}, out_dir)
+            LOG.warning("[%s] not complete, failed ids: %s. The next run fetches "
+                        "them again.", self.name,
+                        ", ".join(map(str, self._open["failed"])))
+        return total
 
 
 if __name__ == "__main__":
