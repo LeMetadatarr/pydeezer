@@ -47,7 +47,7 @@ deezer_artists
 pydeezer-harvest deezer_artists --start 1 --end 5000 --output data
 ```
 
-The rows go to `data/deezer_artists.jsonl`. An ID without an artist gives no row. A request that fails stops the run (see [Errors](#errors)).
+The rows go to `data/deezer_artists.jsonl`. An ID without an artist gives no row. A request that fails is tried again (see [Errors](#errors)).
 
 ## Options
 
