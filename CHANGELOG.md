@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.2a1](https://github.com/LeMetadatarr/pydeezer/tree/1.0.2a1) (2026-12-23)
+
+[Full Changelog](https://github.com/LeMetadatarr/pydeezer/compare/1.0.1a1...1.0.2a1)
+
+**Merged pull requests:**
+
+- fix: require harvestkit 0.4.1a1 [\#11](https://github.com/LeMetadatarr/pydeezer/pull/11) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [1.0.1a1](https://github.com/LeMetadatarr/pydeezer/tree/1.0.1a1) (2026-12-23)
 
 [Full Changelog](https://github.com/LeMetadatarr/pydeezer/compare/1.0.0a1...1.0.1a1)
