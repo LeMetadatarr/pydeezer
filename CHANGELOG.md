@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.2a4](https://github.com/LeMetadatarr/pydeezer/tree/0.1.2a4) (2026-12-23)
+
+[Full Changelog](https://github.com/LeMetadatarr/pydeezer/compare/0.1.2a3...0.1.2a4)
+
+**Merged pull requests:**
+
+- docs: publish the data as CC BY-NC-SA 4.0 [\#8](https://github.com/LeMetadatarr/pydeezer/pull/8) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.1.2a3](https://github.com/LeMetadatarr/pydeezer/tree/0.1.2a3) (2026-12-22)
 
 [Full Changelog](https://github.com/LeMetadatarr/pydeezer/compare/0.1.2a2...0.1.2a3)
