@@ -27,7 +27,8 @@ import time
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-from harvestkit.checkpoint import dataset_size, default_output_dir, save_checkpoint
+from harvestkit.checkpoint import (dataset_size, default_output_dir,
+                                   load_checkpoint, save_checkpoint)
 from harvestkit.engine import Source, _HttpMixin, register, run_cli
 
 BASE = "https://api.deezer.com/artist/{}"
@@ -45,6 +46,7 @@ class DeezerArtistsSource(_HttpMixin, Source):
     name = "deezer_artists"
     id_field = "deezer_id"
     default_delay = 1.0
+    row_options = ("start", "end")
     timeout = 20
 
     base = BASE
@@ -153,18 +155,37 @@ class DeezerArtistsSource(_HttpMixin, Source):
         if next_start is not None:
             return rows, {"next": next_start, "failed": failed} if failed else next_start
         self._open = {"next": None, "failed": failed} if failed else None
+        # the engine records them with the end: no stop leaves "complete"
+        for deezer_id in failed:
+            self.item_failed(deezer_id)
         return rows, None
+
+    def _reopen(self, out_dir: Path) -> None:
+        """Make the failed ids of the checkpoint the work of this run."""
+        ckpt = load_checkpoint(self.name, out_dir)
+        lost = ckpt.get("failed")
+        if not lost:
+            return
+        if ckpt.get("cursor") is None:  # a stop before run() wrote the open ids
+            ckpt["cursor"] = {"next": None, "failed": [int(n) for n in lost["ids"]]}
+            if lost["count"] > len(lost["ids"]):  # ids the engine did not keep
+                save_checkpoint(self.name, ckpt, out_dir)
+                return
+        del ckpt["failed"]  # fetch() reports those that fail again
+        save_checkpoint(self.name, ckpt, out_dir)
 
     def run(self, output_dir: Optional[Path] = None, *, limit: int = 0) -> int:
         """As :meth:`Source.run`, with the failed ids kept in the checkpoint."""
         out_dir = output_dir or default_output_dir()
         self._reset()
+        self._reopen(out_dir)
         total = super().run(out_dir, limit=limit)
         if self._stop:
             raise self._stop
         if self._open:
             dataset = self.dataset_name or self.name
-            save_checkpoint(self.name, {"cursor": self._open, "total": total,
+            save_checkpoint(self.name, {**load_checkpoint(self.name, out_dir),
+                                        "cursor": self._open, "total": total,
                                         "size": dataset_size(dataset, out_dir)}, out_dir)
             LOG.warning("[%s] not complete, failed ids: %s. The next run fetches "
                         "them again.", self.name,

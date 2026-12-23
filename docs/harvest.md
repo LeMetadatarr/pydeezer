@@ -26,7 +26,7 @@ print(Path("out/deezer_artists_checkpoint.json").read_text())
 
 ```text
 1
-{"cursor": null, "total": 1, "size": 194}
+{"cursor": null, "total": 1, "size": 194, "dataset": "deezer_artists", "added": 1, "options": {"start": "999999999999", "end": "999999999999"}}
 ```
 
 ## Steps
@@ -79,6 +79,8 @@ The harvester writes the rows and the checkpoint, `deezer_artists_checkpoint.jso
 - An interrupted batch leaves no rows, and the next run asks for all its IDs again.
 - A checkpoint replaces `--start`. Use another `--output` directory for another range.
 - A run after a complete harvest fetches nothing until you delete the checkpoint file, also with another `--start` or `--end`. The harvester adds no `deezer_id` a second time.
+- `--refresh` collects the range again and replaces the dataset. When IDs of the old file are not in the new one and `--start` or `--end` differ, the old file stays as `deezer_artists.jsonl.kept-1`, or the next free number, with a warning. With the same `--start` and `--end`, an artist that Deezer removed is dropped and no old file stays.
+- For a folder of harvestkit 0.1.4a1, or one with a failed ID, the first `--refresh` can add the old rows to the new file and keep no copy, as the [run page of harvestkit](https://github.com/LeMetadatarr/harvestkit/blob/dev/docs/run.md) says.
 
 ## Proxy and user agent
 
